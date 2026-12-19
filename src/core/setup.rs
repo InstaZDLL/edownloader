@@ -10,8 +10,8 @@
 //!
 //! Every file is checked against the SHA-256 its project publishes next to
 //! it (yt-dlp, the yt-dlp FFmpeg builds and Deno do). aria2's last release,
-//! 1.37.0 from 2023, publishes none, so its archive is pinned to that version
-//! and taken over HTTPS from GitHub alone.
+//! 1.37.0 from 2023, publishes none, so the SHA-256 of that one archive is
+//! compiled into the app.
 //!
 //! Linux (x86_64 and arm64) gets the same projects' Linux builds, except
 //! aria2, which publishes none: it comes from the distribution's package
@@ -35,14 +35,26 @@ pub enum Component {
 /// How a component is published.
 struct Source {
     url: &'static str,
-    /// The project's checksum list for `url`, if it publishes one.
-    sums: Option<&'static str>,
+    /// What the download is checked against. There is no source without one.
+    sums: Checksum,
     /// The executables to keep: the download itself when it is one, or the
     /// entries of the zip archive with these names, wherever they sit in it.
     files: &'static [&'static str],
     packing: Packing,
     /// No genuine release comes near this; a larger answer is not one.
     max: u64,
+}
+
+/// Where the expected SHA-256 of a download comes from.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Checksum {
+    /// The address of the checksum list the project publishes next to the
+    /// file, for a release that moves (`latest`).
+    Published(&'static str),
+    /// The SHA-256 itself, compiled in, for one fixed file of a project that
+    /// publishes no list: a release cannot be swapped under it.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Pinned(&'static str),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -109,34 +121,38 @@ impl Component {
 /// documentation recommends.
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod sources {
-    use super::{Component, Packing, Source};
+    use super::{Checksum, Component, Packing, Source};
 
     pub fn get(component: Component) -> Option<Source> {
         Some(match component {
             Component::YtDlp => Source {
                 url: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
-                sums: Some("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"),
+                sums: Checksum::Published("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"),
                 files: &["yt-dlp.exe"],
                 packing: Packing::Plain,
                 max: 128 << 20,
             },
             Component::Aria2 => Source {
                 url: "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
-                sums: None,
+                // Computed from that archive; the `aria2c.exe` inside is
+                // the one this app has installed since its first release.
+                sums: Checksum::Pinned(
+                    "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288",
+                ),
                 files: &["aria2c.exe"],
                 packing: Packing::Zip,
                 max: 32 << 20,
             },
             Component::Ffmpeg => Source {
                 url: "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
-                sums: Some("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256"),
+                sums: Checksum::Published("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256"),
                 files: &["ffmpeg.exe", "ffprobe.exe"],
                 packing: Packing::Zip,
                 max: 512 << 20,
             },
             Component::Deno => Source {
                 url: "https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip",
-                sums: Some("https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum"),
+                sums: Checksum::Published("https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip.sha256sum"),
                 files: &["deno.exe"],
                 packing: Packing::Zip,
                 max: 256 << 20,
@@ -150,7 +166,7 @@ mod sources {
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 mod sources {
-    use super::{Component, Packing, Source};
+    use super::{Checksum, Component, Packing, Source};
 
     #[cfg(target_arch = "x86_64")]
     const YT_DLP: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux";
@@ -176,7 +192,7 @@ mod sources {
         Some(match component {
             Component::YtDlp => Source {
                 url: YT_DLP,
-                sums: Some("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"),
+                sums: Checksum::Published("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"),
                 files: &["yt-dlp"],
                 packing: Packing::Plain,
                 max: 128 << 20,
@@ -185,14 +201,14 @@ mod sources {
             Component::Aria2 => return None,
             Component::Ffmpeg => Source {
                 url: FFMPEG,
-                sums: Some("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256"),
+                sums: Checksum::Published("https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/checksums.sha256"),
                 files: &["ffmpeg", "ffprobe"],
                 packing: Packing::TarXz,
                 max: 512 << 20,
             },
             Component::Deno => Source {
                 url: DENO.0,
-                sums: Some(DENO.1),
+                sums: Checksum::Published(DENO.1),
                 files: &["deno"],
                 packing: Packing::Zip,
                 max: 256 << 20,
@@ -323,16 +339,14 @@ fn install(
         done: 0,
         total: None,
     });
-    let expected =
-        match source.sums {
-            Some(url) => {
-                let list = net::get_text(agent, url, 1 << 20)?;
-                Some(net::find_sha256(&list, name).ok_or_else(|| {
-                    t!("setup.no_checksum", tool = component.label(), file = name)
-                })?)
-            }
-            None => None,
-        };
+    let expected = match source.sums {
+        Checksum::Published(url) => {
+            let list = net::get_text(agent, url, 1 << 20)?;
+            net::find_sha256(&list, name)
+                .ok_or_else(|| t!("setup.no_checksum", tool = component.label(), file = name))?
+        }
+        Checksum::Pinned(sha256) => sha256.to_string(),
+    };
 
     let download = dir.join(format!(".{name}.download"));
     let mut report = |done, total| {
@@ -344,15 +358,13 @@ fn install(
         })
     };
     let actual = net::download_to(agent, source.url, &download, source.max, &mut report)?;
-    if let Some(expected) = expected {
-        if actual != expected {
-            let _ = std::fs::remove_file(&download);
-            return Err(t!(
-                "setup.checksum_mismatch",
-                file = name,
-                tool = component.label()
-            ));
-        }
+    if actual != expected {
+        let _ = std::fs::remove_file(&download);
+        return Err(t!(
+            "setup.checksum_mismatch",
+            file = name,
+            tool = component.label()
+        ));
     }
 
     if source.packing != Packing::Plain {
@@ -536,7 +548,17 @@ mod tests {
             };
             assert!(source.url.starts_with("https://"), "{component:?}");
             assert!(net::is_plain_file_name(net::file_of(source.url)));
-            assert!(source.sums.is_none_or(|s| s.starts_with("https://")));
+            match source.sums {
+                Checksum::Published(list) => assert!(list.starts_with("https://")),
+                // Lowercase hex, as `download_to` reports what it read.
+                Checksum::Pinned(sha256) => assert!(
+                    sha256.len() == 64
+                        && sha256
+                            .chars()
+                            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+                    "{component:?}"
+                ),
+            }
             assert!(!source.files.is_empty());
         }
     }
@@ -604,6 +626,21 @@ mod tests {
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The archive GitHub serves today is the one whose SHA-256 is compiled
+    /// in. 2 MB: `cargo test -- --ignored aria2_matches`.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[test]
+    #[ignore]
+    fn aria2_matches_its_pinned_checksum_for_real() {
+        let dir = std::env::temp_dir().join(format!("edl-aria2-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let installed = install(&net::agent(), &dir, Component::Aria2, &|_| {});
+        let found = dir.join("aria2c.exe").is_file();
+        let _ = std::fs::remove_dir_all(&dir);
+        installed.unwrap();
+        assert!(found);
     }
 
     /// The shape of yt-dlp's FFmpeg builds: `<name>/bin/ffmpeg`, among
