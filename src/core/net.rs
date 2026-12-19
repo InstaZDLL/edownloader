@@ -178,6 +178,16 @@ pub fn is_plain_file_name(name: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// What the process default offers once installed, in order: the hybrid
+    /// post-quantum group first, so a server that has it picks it.
+    #[test]
+    fn the_installed_provider_offers_the_hybrid_key_exchange_first() {
+        install_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default().expect("a default provider");
+        let first = provider.kx_groups.first().expect("a key exchange group");
+        assert_eq!(first.name(), rustls::NamedGroup::X25519MLKEM768);
+    }
+
     /// A handshake and a download through the installed provider.
     #[test]
     #[ignore = "needs the network"]
