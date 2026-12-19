@@ -138,6 +138,24 @@ pub fn site_label(host: &str) -> Option<&'static str> {
         .map(|(_, label)| *label)
 }
 
+/// The hosts whose cookies sign a link on `host` in: the host itself, and
+/// the other addresses of the same site. A `youtu.be` link is played with
+/// `youtube.com`'s cookies, a `pin.it` one with `pinterest.com`'s.
+pub fn cookie_hosts(host: &str) -> Vec<String> {
+    let mut hosts = vec![host.to_string()];
+    if crate::core::pinterest::is_host(host) {
+        hosts.push("pinterest.com".to_string());
+    } else if let Some(label) = site_label(host) {
+        hosts.extend(
+            MEDIA_SITES
+                .iter()
+                .filter(|(domain, other)| *other == label && *domain != host)
+                .map(|(domain, _)| (*domain).to_string()),
+        );
+    }
+    hosts
+}
+
 /// Last path segment when it looks like a filename.
 pub fn file_hint(url: &str) -> Option<String> {
     // Only the path counts: the authority can contain dots and slashes.
@@ -284,6 +302,22 @@ mod tests {
         assert!(is_stream_manifest("https://cdn.example.com/a/manifest.MPD"));
         assert!(!is_stream_manifest("https://www.example.com/watch/123"));
         assert!(!is_stream_manifest("https://example.com/clip.mp4"));
+    }
+
+    #[test]
+    fn a_short_link_is_signed_in_with_its_site_cookies() {
+        assert_eq!(
+            cookie_hosts("youtu.be"),
+            ["youtu.be", "youtube.com", "youtube-nocookie.com"]
+        );
+        assert_eq!(cookie_hosts("x.com"), ["x.com", "twitter.com"]);
+        assert_eq!(
+            cookie_hosts("music.youtube.com")[..2],
+            ["music.youtube.com", "youtube.com"]
+        );
+        assert!(cookie_hosts("pin.it").contains(&"pinterest.com".to_string()));
+        // A site the app has no name for is only itself.
+        assert_eq!(cookie_hosts("example.org"), ["example.org"]);
     }
 
     #[test]

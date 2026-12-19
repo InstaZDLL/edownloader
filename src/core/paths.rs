@@ -71,10 +71,25 @@ pub fn cookies_file() -> PathBuf {
     app_data_dir().join("cookies.json")
 }
 
-/// The jar yt-dlp is pointed at with `--cookies`. Rewritten whenever the
-/// active jar changes so no external file management is needed.
-pub fn active_cookie_file() -> PathBuf {
+/// Where versions before per-site jars kept the one active jar. Only named
+/// to delete what they left behind.
+pub fn legacy_cookie_file() -> PathBuf {
     app_data_dir().join("active-cookies.txt")
+}
+
+/// One Netscape file per stored jar, for yt-dlp's `--cookies`.
+pub fn jar_files_dir() -> PathBuf {
+    app_data_dir().join("jars")
+}
+
+/// The file of one jar. `None` for an id that is not a plain file name: ids
+/// come from `cookies.json`, which anything can have edited.
+pub fn jar_cookie_file(id: &str) -> Option<PathBuf> {
+    let plain = !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    plain.then(|| jar_files_dir().join(format!("{id}.txt")))
 }
 
 pub fn default_download_dir() -> PathBuf {
@@ -165,10 +180,16 @@ mod tests {
     }
 
     #[test]
-    fn cookie_file_sits_in_the_data_dir() {
-        assert_eq!(
-            active_cookie_file().parent(),
-            Some(app_data_dir().as_path())
-        );
+    fn jar_files_sit_in_the_data_dir() {
+        let file = jar_cookie_file("18a3f0c2").unwrap();
+        assert_eq!(file.parent(), Some(jar_files_dir().as_path()));
+        assert!(jar_files_dir().starts_with(app_data_dir()));
+    }
+
+    #[test]
+    fn a_jar_id_that_is_a_path_names_no_file() {
+        for id in ["", "../settings", "a/b", "a\\b", "C:evil", "x.txt"] {
+            assert!(jar_cookie_file(id).is_none(), "{id}");
+        }
     }
 }

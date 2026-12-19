@@ -190,6 +190,9 @@ pub(crate) struct Task {
     pub(crate) log: String,
     /// Files done and found, for a job that fetches several (a Pinterest board).
     pub(crate) items: Option<(u64, u64)>,
+    /// The cookie jar picked for this download, named only when there were
+    /// several to pick from.
+    pub(crate) jar: Option<String>,
 }
 
 impl Task {
@@ -242,11 +245,14 @@ impl Task {
                     format!("{source} · {size} · {name}")
                 }
             }
+            // Named on a failure too: which jar was sent is the first thing
+            // to know when a site refuses.
             TaskState::Failed => format!(
-                "{source} · {}",
+                "{source} · {}{}",
                 self.error
                     .clone()
-                    .unwrap_or_else(|| t!("state.failed").into())
+                    .unwrap_or_else(|| t!("state.failed").into()),
+                self.jar_note()
             ),
             TaskState::Cancelled => t!("task.cancelled", source = source),
             TaskState::Paused => {
@@ -282,7 +288,7 @@ impl Task {
                     } else {
                         format!(" · {size}{speed}")
                     };
-                    return format!("{source} · {files}{stage}");
+                    return format!("{source} · {files}{stage}{}", self.jar_note());
                 }
                 let eta = self
                     .eta()
@@ -293,9 +299,17 @@ impl Task {
                 } else {
                     String::new()
                 };
-                format!("{source} · {size}{speed}{eta}{stage}")
+                format!("{source} · {size}{speed}{eta}{stage}{}", self.jar_note())
             }
         }
+    }
+
+    /// " · cookies: <jar>", when a jar was picked among several.
+    fn jar_note(&self) -> String {
+        self.jar
+            .as_ref()
+            .map(|name| format!(" · {}", t!("task.jar", name = name)))
+            .unwrap_or_default()
     }
 }
 
@@ -368,7 +382,6 @@ pub(crate) struct RootView {
     pub(crate) settings: Settings,
     pub(crate) tools: Tools,
     pub(crate) store: CookieStore,
-    pub(crate) cookie_file: Option<PathBuf>,
     pub(crate) tasks: Vec<Task>,
     pub(crate) next_id: u64,
     pub(crate) engine: Arc<Engine>,
@@ -410,7 +423,7 @@ impl RootView {
         if store.active.is_some() && store.active_jar().is_none() {
             store.active = None;
         }
-        let cookie_file = store.sync_active_file();
+        store.sync_jar_files();
         let selected_jar = store.active.clone();
 
         let (event_tx, event_rx) = mpsc::channel();
@@ -460,7 +473,6 @@ impl RootView {
             jar_scroll: ScrollHandle::new(),
             tools,
             store,
-            cookie_file,
             tasks: Vec::new(),
             next_id: 1,
             engine,
@@ -860,21 +872,20 @@ impl RootView {
                 playlist: self.settings.playlist,
                 embed_metadata: self.settings.embed_metadata,
             };
-            let cookie_file = if self.settings.use_cookies {
-                self.cookie_file.clone()
-            } else {
-                None
-            };
             let connections = self.settings.connections;
 
-            let Some(task) = self
+            let Some(index) = self
                 .tasks
-                .iter_mut()
-                .rev()
-                .find(|task| task.state == TaskState::Queued)
+                .iter()
+                .rposition(|task| task.state == TaskState::Queued)
             else {
                 break;
             };
+            // Chosen when the download starts, not when it was queued: a jar
+            // imported in between is the one that counts.
+            let (cookie_file, jar) = self.cookies_for(&self.tasks[index].host);
+            let task = &mut self.tasks[index];
+            task.jar = jar;
             let request = StartRequest {
                 id: task.id,
                 url: task.url.clone(),
@@ -945,6 +956,7 @@ impl RootView {
                 error: None,
                 log: String::new(),
                 items: None,
+                jar: None,
             },
         );
         id
@@ -967,7 +979,24 @@ impl RootView {
             self.notice = Some(Notice::err(error));
             return;
         }
-        self.cookie_file = self.store.sync_active_file();
+        self.store.sync_jar_files();
+    }
+
+    /// The cookie file a download from `host` is started with, and the name
+    /// of its jar when there was more than one to choose from.
+    fn cookies_for(&self, host: &str) -> (Option<PathBuf>, Option<String>) {
+        if !self.settings.use_cookies {
+            return (None, None);
+        }
+        let hosts = urlx::cookie_hosts(host);
+        let Some(jar) = self.store.jar_for(&hosts, human::now_epoch()) else {
+            return (None, None);
+        };
+        let Some(file) = CookieStore::jar_file(jar) else {
+            return (None, None);
+        };
+        let name = (self.store.jars.len() > 1).then(|| jar.name.clone());
+        (Some(file), name)
     }
 
     /// Parse cookie text and store it as a jar, making it active.

@@ -164,8 +164,13 @@ no label for, the job is handed to aria2 as a plain file. Known sites
 
 ## Cookies
 
-Jars are stored in `cookies.json` and the active one is materialised as a
-Netscape file handed to yt-dlp with `--cookies`. Import accepts Netscape
+Jars are stored in `cookies.json` and each is materialised as a Netscape
+file under `jars/`, the one handed to yt-dlp with `--cookies`. No one picks
+a jar per download: `Store::jar_for` takes the jar that holds cookies for
+the link's site (`urlx::cookie_hosts` adds the site's other addresses, so a
+`youtu.be` link finds `youtube.com`'s). Among several jars of one site the
+active jar wins, then the one with the most unexpired cookies; a site no jar
+knows gets the active jar. Import accepts Netscape
 `cookies.txt`, cookie-editor JSON (array, single object or `{"cookies":[…]}`,
 BOM, string expiries and `null` tolerated) or a raw `Cookie:` header, and
 yt-dlp's `--cookies-from-browser`. Each jar gets a YouTube verdict from the
@@ -227,7 +232,7 @@ the package manager installs it.
 
 | What | Where |
 | --- | --- |
-| settings, `cookies.json`, `active-cookies.txt` | `%APPDATA%\edownloader`, `~/.local/share/edownloader` |
+| settings, `cookies.json`, `jars/` | `%APPDATA%\edownloader`, `~/.local/share/edownloader` |
 | installed tools, pending updates | `%LOCALAPPDATA%\edownloader`, `~/.cache/edownloader` |
 | downloads | `~/Downloads` by default |
 

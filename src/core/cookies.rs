@@ -491,6 +491,25 @@ impl CookieJar {
     pub fn youtube(&self) -> YoutubeAuth {
         analyse_youtube(&self.cookies, now_epoch())
     }
+
+    /// How many cookies a request to one of `hosts` would carry: those still
+    /// valid at `now`, then all of them.
+    fn matching(&self, hosts: &[String], now: i64) -> (usize, usize) {
+        let mut valid = 0;
+        let mut all = 0;
+        for cookie in &self.cookies {
+            if hosts
+                .iter()
+                .any(|host| domain_matches(&cookie.domain, host))
+            {
+                all += 1;
+                if cookie.expires <= 0 || cookie.expires >= now {
+                    valid += 1;
+                }
+            }
+        }
+        (valid, all)
+    }
 }
 
 fn dominant_domain(cookies: &[Cookie]) -> Option<String> {
@@ -640,22 +659,61 @@ impl Store {
         }
     }
 
-    /// Write (or delete) the cookie file yt-dlp is pointed at.
-    pub fn sync_active_file(&self) -> Option<PathBuf> {
-        let target = paths::active_cookie_file();
-        match self.active_jar() {
-            Some(jar) => {
-                if paths::ensure_dir(&paths::app_data_dir()).is_err() {
-                    return None;
-                }
-                std::fs::write(&target, jar.netscape()).ok()?;
-                Some(target)
-            }
-            None => {
-                let _ = std::fs::remove_file(&target);
-                None
+    /// The jar a download from one of `hosts` is given, with no one choosing
+    /// it by hand.
+    ///
+    /// A jar that holds cookies for the site comes before one that does not.
+    /// Among several for the same site (two accounts), the active jar is the
+    /// user's stated choice; without it, the one with the most cookies still
+    /// valid at `now`, then the most recent. When none knows the site, the
+    /// active jar is handed over as it always was: yt-dlp only sends the
+    /// cookies of the domains it visits.
+    pub fn jar_for(&self, hosts: &[String], now: i64) -> Option<&CookieJar> {
+        let active = self.active_jar();
+        if let Some(jar) = active {
+            if jar.matching(hosts, now).1 > 0 {
+                return active;
             }
         }
+        self.jars
+            .iter()
+            .map(|jar| (jar.matching(hosts, now), jar))
+            .filter(|((_, all), _)| *all > 0)
+            .max_by_key(|((valid, all), jar)| (*valid, *all, jar.updated))
+            .map(|(_, jar)| jar)
+            .or(active)
+    }
+
+    /// Write every jar to its own file, the ones yt-dlp is pointed at, and
+    /// delete the files of jars that are gone.
+    pub fn sync_jar_files(&self) {
+        let dir = paths::jar_files_dir();
+        let _ = std::fs::remove_file(paths::legacy_cookie_file());
+        let mut kept: Vec<PathBuf> = Vec::new();
+        if !self.jars.is_empty() && paths::ensure_dir(&dir).is_ok() {
+            for jar in &self.jars {
+                let Some(file) = paths::jar_cookie_file(&jar.id) else {
+                    continue;
+                };
+                if std::fs::write(&file, jar.netscape()).is_ok() {
+                    kept.push(file);
+                }
+            }
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "txt") && !kept.contains(&path) {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
+    /// The file `sync_jar_files` wrote for `jar`, when it is there.
+    pub fn jar_file(jar: &CookieJar) -> Option<PathBuf> {
+        paths::jar_cookie_file(&jar.id).filter(|file| file.is_file())
     }
 }
 
@@ -938,5 +996,109 @@ mod tests {
         store.remove(&id);
         assert!(store.active_jar().is_none());
         assert!(store.jars.is_empty());
+    }
+
+    const NOW: i64 = 2_000_000_000;
+
+    fn jar(id: &str, updated: i64, cookies: &[(&str, i64)]) -> CookieJar {
+        CookieJar {
+            id: id.into(),
+            name: id.into(),
+            source: "netscape".into(),
+            domain: String::new(),
+            cookies: cookies
+                .iter()
+                .map(|(domain, expires)| Cookie {
+                    domain: (*domain).into(),
+                    include_subdomains: true,
+                    path: "/".into(),
+                    secure: true,
+                    expires: *expires,
+                    name: "n".into(),
+                    value: "v".into(),
+                    http_only: false,
+                })
+                .collect(),
+            updated,
+        }
+    }
+
+    fn store(active: Option<&str>, jars: Vec<CookieJar>) -> Store {
+        Store {
+            jars,
+            active: active.map(str::to_string),
+        }
+    }
+
+    fn picked(store: &Store, hosts: &[&str]) -> Option<String> {
+        let hosts: Vec<String> = hosts.iter().map(|h| (*h).to_string()).collect();
+        store.jar_for(&hosts, NOW).map(|jar| jar.id.clone())
+    }
+
+    #[test]
+    fn the_jar_of_the_site_is_picked_over_the_active_one() {
+        let store = store(
+            Some("yt"),
+            vec![
+                jar("yt", 1, &[(".youtube.com", 0)]),
+                jar("ig", 1, &[(".instagram.com", 0)]),
+            ],
+        );
+        assert_eq!(picked(&store, &["instagram.com"]).as_deref(), Some("ig"));
+        assert_eq!(
+            picked(&store, &["music.youtube.com"]).as_deref(),
+            Some("yt")
+        );
+    }
+
+    #[test]
+    fn a_site_no_jar_knows_gets_the_active_jar() {
+        let jars = vec![jar("yt", 1, &[(".youtube.com", 0)])];
+        assert_eq!(
+            picked(&store(Some("yt"), jars.clone()), &["vimeo.com"]).as_deref(),
+            Some("yt")
+        );
+        assert_eq!(picked(&store(None, jars), &["vimeo.com"]), None);
+        // And a matching jar needs no one to have activated it.
+        let jars = vec![jar("yt", 1, &[(".youtube.com", 0)])];
+        assert_eq!(
+            picked(&store(None, jars), &["youtube.com"]).as_deref(),
+            Some("yt")
+        );
+    }
+
+    #[test]
+    fn between_two_jars_of_a_site_the_active_one_wins() {
+        let jars = vec![
+            jar("old", 1, &[(".youtube.com", 0)]),
+            jar("new", 9, &[(".youtube.com", 0), (".youtube.com", 0)]),
+        ];
+        assert_eq!(
+            picked(&store(Some("old"), jars.clone()), &["youtube.com"]).as_deref(),
+            Some("old")
+        );
+        // Without that choice: the most valid cookies, then the most recent.
+        assert_eq!(
+            picked(&store(None, jars), &["youtube.com"]).as_deref(),
+            Some("new")
+        );
+        let jars = vec![
+            jar("stale", 9, &[(".x.com", NOW - 1), (".x.com", NOW - 1)]),
+            jar("fresh", 1, &[(".x.com", NOW + 1)]),
+            jar("fresher", 2, &[(".x.com", NOW + 1)]),
+        ];
+        assert_eq!(
+            picked(&store(None, jars), &["x.com"]).as_deref(),
+            Some("fresher")
+        );
+    }
+
+    #[test]
+    fn any_of_the_hosts_of_a_site_matches() {
+        let jars = vec![jar("x", 1, &[(".twitter.com", 0)])];
+        assert_eq!(
+            picked(&store(None, jars), &["x.com", "twitter.com"]).as_deref(),
+            Some("x")
+        );
     }
 }

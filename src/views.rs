@@ -708,7 +708,7 @@ impl RootView {
 
         let playlist_on = self.settings.playlist;
         let metadata_on = self.settings.embed_metadata;
-        let cookies_on = self.settings.use_cookies && self.cookie_file.is_some();
+        let cookies_on = self.settings.use_cookies && !self.store.jars.is_empty();
         let folder = human::short_path(&self.settings.dir(), 46);
 
         div()
