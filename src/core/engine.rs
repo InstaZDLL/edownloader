@@ -130,8 +130,35 @@ impl FormatPreset {
         }
     }
 
+    /// The selector with every choice tried first among the formats YouTube
+    /// actually serves.
+    ///
+    /// The direct links YouTube hands its visionOS client answer 403, with or
+    /// without cookies, while that client's HLS streams and the other
+    /// clients' links download. yt-dlp ranks them all alike, and on a video
+    /// with several audio tracks the refused one comes first. The plain
+    /// selector follows as the fallback, so nothing that worked is lost. The
+    /// `?` keeps formats without a `url`, and no other site's address
+    /// carries the name.
+    pub fn guarded_selector(self, container: Container) -> String {
+        const GUARD: &str = "[url!*=?VISIONOS]";
+        let plain = self.selector(container);
+        let guarded = plain
+            .split('/')
+            .map(|choice| {
+                choice
+                    .split('+')
+                    .map(|term| format!("{term}{GUARD}"))
+                    .collect::<Vec<_>>()
+                    .join("+")
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        format!("{guarded}/{plain}")
+    }
+
     pub fn args(self, container: Container) -> Vec<String> {
-        let mut args = vec!["-f".to_string(), self.selector(container)];
+        let mut args = vec!["-f".to_string(), self.guarded_selector(container)];
         if self == FormatPreset::Audio {
             // `best` keeps the source codec instead of re-encoding, which is
             // the only lossless way to produce an audio-only file.
@@ -555,8 +582,10 @@ impl Engine {
     }
 
     fn build_args(&self, request: &StartRequest) -> Vec<String> {
+        // Warnings stay on: a failed signature or `n` challenge is only ever
+        // a warning, and the 403 that follows it reads like a cookie problem
+        // without it.
         let mut args: Vec<String> = vec![
-            "--no-warnings".into(),
             "--newline".into(),
             "--no-colors".into(),
             "--progress".into(),
@@ -828,6 +857,10 @@ impl Engine {
                 id: request.id,
                 line: line.to_string(),
             });
+        } else if lower.starts_with("warning") {
+            // Kept past the cap on narration, without showing in the log: a
+            // warning explains a failure only once there is one.
+            errors.push(line.to_string());
         } else if lower.contains("[merger]") || lower.contains("[extractaudio]") {
             self.emit(Event::Stage {
                 id: request.id,
@@ -1097,6 +1130,24 @@ mod tests {
     }
 
     #[test]
+    fn refused_links_are_avoided_before_the_plain_selector() {
+        assert_eq!(
+            FormatPreset::P720.guarded_selector(Container::Native),
+            "bv*[height<=720][url!*=?VISIONOS]+ba[url!*=?VISIONOS]\
+             /b[height<=720][url!*=?VISIONOS]/b[url!*=?VISIONOS]\
+             /bv*[height<=720]+ba/b[height<=720]/b"
+        );
+        for preset in FormatPreset::ALL {
+            for container in [Container::Mp4, Container::Native] {
+                let plain = preset.selector(container);
+                let guarded = preset.guarded_selector(container);
+                assert!(guarded.ends_with(&format!("/{plain}")), "{guarded}");
+                assert_eq!(preset.args(container)[1], guarded);
+            }
+        }
+    }
+
+    #[test]
     fn progress_lines_are_parsed() {
         let (down, total, speed) =
             parse_progress("downloading|1024|20971520|NA|1502787.7|14|  0.4%").unwrap();
@@ -1171,6 +1222,28 @@ mod tests {
             &stderr,
             &stderr,
             FailureContext {
+                has_js_runtime: true,
+                ..FailureContext::default()
+            },
+        )
+        .unwrap();
+        assert!(message.contains("update yt-dlp"), "{message}");
+    }
+
+    /// What an outdated yt-dlp prints on YouTube: the challenge fails as a
+    /// warning, then the download is refused. The warning is the cause.
+    #[test]
+    fn forbidden_after_a_failed_challenge_points_at_yt_dlp() {
+        let lines = vec![
+            "WARNING: [youtube] x: n challenge solving failed: Some formats may be missing."
+                .to_string(),
+            "ERROR: unable to download video data: HTTP Error 403: Forbidden".to_string(),
+        ];
+        let message = friendly_error(
+            &lines,
+            &lines,
+            FailureContext {
+                used_cookies: true,
                 has_js_runtime: true,
                 ..FailureContext::default()
             },
