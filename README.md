@@ -27,6 +27,8 @@
   shows real progress and puts the file in your Downloads folder. No ads, no account, no browser extension, nothing running in the background.
   <br />
   <strong>Paste it, press Enter, it's downloading.</strong>
+  <br />
+  Built with Rust and GPUI: a native desktop application, without Electron or a WebView.
 </p>
 
 <p align="center">
@@ -60,11 +62,16 @@
 
 1. Download **`edownloader_<version>_x64-setup.exe`** from the [latest release](https://github.com/InstaZDLL/edownloader/releases/latest).
 2. Run it. It installs for your user only: no administrator rights, nothing system-wide.
-3. On first launch, click **Install** in the yellow banner. edownloader fetches the tools it drives — yt-dlp, aria2, ffmpeg and Deno — from their official releases, verifying the checksums yt-dlp, FFmpeg and Deno publish (aria2 publishes none; its version is pinned).
+3. On first launch, click **Install** in the yellow banner. edownloader fetches the tools it drives — yt-dlp, aria2, ffmpeg and Deno — from their official releases, and verifies every one of them: against the checksums yt-dlp, FFmpeg and Deno publish, and for aria2, which publishes none, against the SHA-256 of its 1.37.0 archive compiled into edownloader.
 
 That's it. Paste a link and press <kbd>Enter</kbd>.
 
-> **"Windows protected your PC"?** The installer is signed with a self-signed certificate, so SmartScreen does not know the publisher yet. Click **More info › Run anyway**. You can compare the file with `SHA256SUMS.txt` on the release page.
+> **"Windows protected your PC"?** The installer is signed with a self-signed certificate, which SmartScreen treats like no signature at all: it does not know the publisher. Before going further, check that the file is the one this project published:
+>
+> 1. Download it from the [releases page](https://github.com/InstaZDLL/edownloader/releases) of this repository, nowhere else.
+> 2. Compare its SHA-256 with the line for that file in `SHA256SUMS.txt`, on the same release: `Get-FileHash .\edownloader_<version>_x64-setup.exe` in PowerShell.
+>
+> If they match and you trust this project, click **More info › Run anyway**.
 
 From then on edownloader keeps itself up to date: new versions download in the background, are verified against the release key, and install when you close the app.
 
@@ -75,7 +82,8 @@ x86_64 and arm64, with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36
 | System | Package | Install |
 | --- | --- | --- |
 | Debian, Ubuntu, Mint… | `edownloader_<version>_amd64.deb` / `_arm64.deb` | `sudo apt install ./edownloader_<version>_amd64.deb` |
-| Fedora, openSUSE… | `edownloader-<version>-1.x86_64.rpm` / `.aarch64.rpm` | `sudo dnf install ./edownloader-<version>-1.x86_64.rpm` |
+| Fedora… | `edownloader-<version>-1.x86_64.rpm` / `.aarch64.rpm` | `sudo dnf install ./edownloader-<version>-1.x86_64.rpm` |
+| openSUSE | the same `.rpm` | `sudo zypper install ./edownloader-<version>-1.x86_64.rpm` |
 | Anything else | `edownloader_<version>_x86_64.AppImage` / `_aarch64.AppImage` | `chmod +x edownloader_*.AppImage`, then run it |
 
 The `.deb` and `.rpm` bring aria2 from your distribution as a dependency; with the AppImage, install `aria2` with your package manager if you want direct links and magnets. yt-dlp, ffmpeg and Deno install from the banner at first launch, as on Windows, unless your system already has them.
@@ -111,7 +119,7 @@ The AppImage updates itself like the Windows app, when it sits in a folder you c
 
 ### ⬇️ Downloads
 
-- **Media from the 1,800+ sites yt-dlp has extractors for**: titles, best format, video and audio merged, optional metadata and cover art embedded.
+- **Media from the 1,800+ sites yt-dlp has extractors for**: titles, best format, video and audio merged, optional metadata and cover art embedded. Sites change, and yt-dlp does not promise that every site on its list works on a given day.
 - **Format presets**: `best`, `1080p`, `720p`, `audio` (keeps the original codec, no lossy re-encode), and whole playlists with one toggle.
 - **MP4-first output for broad compatibility**, up to 4K (AV1), or `native` to keep the best codecs as WebM. Resolutions above 1080p still come out with sound.
 - **Pinterest pins, boards and board sections**: pictures, GIFs and videos at the highest resolution Pinterest offers, a board in a folder named after it. Running a board again only fetches the new pins. Your own secret boards come with your Pinterest cookies.
@@ -123,7 +131,8 @@ The AppImage updates itself like the Windows app, when it sits in a folder you c
 ### 🍪 Cookies
 
 - **Three ways in**: paste a `cookies.txt`, a cookie-editor JSON export or a raw `Cookie:` header; pick a file; or read Chrome, Edge, Brave, Firefox or Vivaldi directly.
-- **Named jars**, one active at a time, with a YouTube verdict: *signed in*, *incomplete*, expired entries, covered domains. Cookie values are never shown on screen.
+- **The right jar for each site, picked for you**: keep one jar per site and each download takes the one that holds its site's cookies. A site none of your jars covers downloads without cookies. **Use this jar** only settles two accounts of the same site.
+- **Named jars** with a YouTube verdict: *signed in*, *incomplete*, expired entries, covered domains. Cookie values are never shown on screen.
 
 <p align="center">
   <img src="docs/cookies.png" width="720" alt="The Cookies tab: a list of cookie jars with their YouTube sign-in status and the domains they cover" />
@@ -161,7 +170,7 @@ Some Chromium builds lock their cookie store with app-bound encryption that no t
 
 ### The quick way: Cookies Extractor
 
-When **From browser** cannot read your browser (Chrome, Edge and Brave lock their cookies), the [Cookies Extractor](https://chromewebstore.google.com/detail/cookies-extractor/gdbmkehljhmfcjgbjcfaklnabeccddna) extension copies them in one click. It is [open source](https://github.com/chekun/cookies-extractor) and works locally: nothing leaves your browser.
+When **From browser** cannot read your browser (Chrome, Edge and Brave lock their cookies), the [Cookies Extractor](https://chromewebstore.google.com/detail/cookies-extractor/gdbmkehljhmfcjgbjcfaklnabeccddna) extension copies them in one click. It is [open source](https://github.com/chekun/cookies-extractor), but this project has not audited the build the Chrome Web Store distributes: like any extension that can read your cookies, install it only if you trust it.
 
 1. Install **Cookies Extractor** from the Chrome Web Store (it works in Chrome, Edge, Brave and other Chromium browsers).
 2. Open [youtube.com](https://www.youtube.com) and make sure you are signed in.
@@ -177,6 +186,15 @@ When **From browser** cannot read your browser (Chrome, Edge and Brave lock thei
 **Copy as Header Cookie** works too: type `youtube.com` in **Target domain** first, since a header carries no domain. JSON is the better choice: it keeps each cookie's domain and expiry, so edownloader can tell you when they run out.
 
 Cookies are as good as your password for that site: paste them only into edownloader, and re-copy them when edownloader says they have expired.
+
+### How your cookies are kept
+
+- **In plain text, in your profile.** Jars are saved unencrypted in `%APPDATA%\edownloader` (`~/.local/share/edownloader` on Linux): `cookies.json`, and one `cookies.txt` per jar under `jars/` for yt-dlp to read. Any program running under your account can read them, as it can read your browser's. Do not import cookies on a computer you share.
+- **Never shown, never logged.** Values are not displayed on screen, and edownloader writes no log file and no diagnostic report, and has no telemetry.
+- **Sent only to their own site.** A jar is handed to a download only when it holds cookies for the link's site; otherwise the download runs without cookies. yt-dlp then sends each cookie only to the domain it belongs to. For the sites edownloader reads itself (Pinterest, X, TikTok, Bilibili), only that site's cookies leave the jar, they go to that site's own address and not to the servers the files come from, and they are dropped on a redirect. Direct links and magnets never get any.
+- **Deleting a jar deletes both copies.** **Cookies**, select the jar, **Delete**: it is removed from `cookies.json` and its file under `jars/` is erased. Signing out of the site in your browser is what ends the session itself.
+
+> **Your account is at risk.** yt-dlp warns that using an account with it can get that account suspended, temporarily or for good, YouTube's especially. Use cookies only when a download needs them, and prefer an account you can afford to lose.
 
 YouTube also needs a JavaScript runtime to unlock its formats: Deno is installed with the other tools, and Node, Bun or QuickJS are picked up if you already have one.
 
@@ -204,7 +222,7 @@ They are large (ffmpeg alone is 200 MB), they come from other projects, and yt-d
 <details>
 <summary><b>Is it safe?</b></summary>
 
-The source is right here. The installer is Authenticode-signed (self-signed, hence the SmartScreen prompt) and published with its SHA-256. Updates are only installed if they carry a valid signature from the project's release key. Tools are downloaded over HTTPS from their official GitHub releases and checked against the checksums yt-dlp, FFmpeg and Deno publish; aria2 publishes none, so it is pinned to its 1.37.0 release. edownloader has no telemetry: besides the tools, it only reads the update manifest on GitHub and on the project's download mirror.
+The source is right here. The installer is Authenticode-signed (self-signed, hence the SmartScreen prompt) and published with its SHA-256. Updates are only installed if they carry a valid signature from the project's release key. Tools are downloaded over HTTPS from their official GitHub releases and checked against the checksums yt-dlp, FFmpeg and Deno publish; aria2 publishes none, so the SHA-256 of its 1.37.0 archive is compiled into edownloader, which refuses any other file. edownloader has no telemetry: besides the tools, it only reads the update manifest on GitHub and on the project's download mirror.
 
 </details>
 
@@ -245,7 +263,11 @@ Download only what you have the right to: your own uploads, freely licensed cont
 
 ## Build from source
 
-Rust 1.100 (pinned in `rust-toolchain.toml`) and the MSVC build tools.
+Rust 1.100 (pinned in `rust-toolchain.toml`, which `rustup` installs on its own) on both systems. The TLS library, AWS-LC, is compiled from C by the same compiler as the rest: no CMake, and no NASM on Windows.
+
+### Windows
+
+The MSVC build tools (the "Desktop development with C++" workload of Visual Studio Build Tools).
 
 ```powershell
 git clone https://github.com/InstaZDLL/edownloader
@@ -253,9 +275,28 @@ cd edownloader
 cargo run --release
 ```
 
-For development, put `yt-dlp.exe`, `aria2c.exe`, `ffmpeg.exe` in a `bin/` folder next to `Cargo.toml` (ignored by git), or let the app install them. Then:
+For development, put `yt-dlp.exe`, `aria2c.exe`, `ffmpeg.exe` in a `bin/` folder next to `Cargo.toml` (ignored by git), or let the app install them.
 
-```powershell
+### Linux
+
+A C toolchain and the libraries GPUI links. On Ubuntu 22.04, which is what CI and the releases are built on:
+
+```bash
+sudo apt-get install -y --no-install-recommends \
+  build-essential pkg-config \
+  libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev \
+  libwayland-dev libvulkan-dev libfontconfig1-dev libfreetype6-dev libzstd-dev
+
+git clone https://github.com/InstaZDLL/edownloader
+cd edownloader
+cargo run --release
+```
+
+Other distributions need the same libraries under their own package names; only the Ubuntu list is tested. To run, a Vulkan driver and `aria2` from your package manager; yt-dlp, ffmpeg and Deno install from the app.
+
+### Tests
+
+```bash
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```
