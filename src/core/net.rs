@@ -25,6 +25,20 @@ pub fn agent() -> ureq::Agent {
         .into()
 }
 
+/// Make aws-lc-rs the process-wide rustls provider, before the first TLS
+/// handshake.
+///
+/// Two providers are compiled in: aws-lc-rs, ureq's own, and ring, through
+/// gpui's HTTP client. Each client takes the installed default ahead of its
+/// own, so this is what keeps the whole process on one, the one with the
+/// hybrid post-quantum key exchange (X25519MLKEM768) ring does not have.
+///
+/// A second call changes nothing: `install_default` refuses once a default
+/// exists, and that refusal is dropped.
+pub fn install_crypto_provider() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 fn get(agent: &ureq::Agent, url: &str) -> Result<ureq::http::Response<ureq::Body>, String> {
     agent.get(url).call().map_err(|error| match error {
         ureq::Error::StatusCode(code) => format!("{} answered HTTP {code}", host_of(url)),
@@ -163,6 +177,20 @@ pub fn is_plain_file_name(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A handshake and a download through the installed provider.
+    #[test]
+    #[ignore = "needs the network"]
+    fn https_for_real() {
+        install_crypto_provider();
+        let sums = get_text(
+            &agent(),
+            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+            1 << 20,
+        )
+        .unwrap();
+        assert!(sums.contains("yt-dlp.exe"), "{sums}");
+    }
 
     const A: &str = "0d7ec4303a02bcbe66154d478852cdf2e07688d39dc4597316e4424ac4e74356";
     const B: &str = "f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d";

@@ -24,6 +24,7 @@ use gpui::{
 };
 
 fn main() {
+    core::net::install_crypto_provider();
     Application::new().run(|cx: &mut App| {
         app::bind_keys(cx);
         ui::text_input::bind_keys(cx);

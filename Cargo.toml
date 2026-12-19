@@ -16,7 +16,16 @@ unicode-segmentation = "1"
 # Updates and the tool installer (src/core/net.rs, update.rs, setup.rs):
 # HTTPS with rustls and the Mozilla roots, no system TLS. Blocking, on the
 # engine's own threads, like everything else that waits on I/O.
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
+# The process-wide default `CryptoProvider` of rustls 0.23, installed once in
+# `main` (`core::net::install_crypto_provider`) before the first TLS
+# handshake: aws-lc-rs, for its hybrid post-quantum key exchange
+# (X25519MLKEM768), which ring lacks. It is ureq's own since 3.6, and gpui's
+# HTTP client takes the installed provider ahead of the ring its features
+# still compile in. aws-lc-rs builds a C library (AWS-LC) with the target's C
+# compiler, without CMake; on Windows x86-64 the crate's prebuilt assembly
+# objects stand in for NASM when it is absent.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 # ffmpeg, aria2 and Deno ship as zip archives; reading is all that is needed.
 zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Every tool is checked against the SHA-256 its project publishes.
