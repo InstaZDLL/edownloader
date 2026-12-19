@@ -902,6 +902,10 @@ impl RootView {
                             .flex_col()
                             .flex_1()
                             .min_h(px(0.))
+                            // Without `min_w(0)` the list is as wide as its
+                            // longest title or link, and the buttons at the
+                            // end of each row leave the window.
+                            .min_w(px(0.))
                             .id("task-list")
                             .track_scroll(&self.tasks_scroll)
                             .overflow_y_scroll()
@@ -1414,6 +1418,9 @@ impl RootView {
                     .gap(px(9.))
                     .flex_1()
                     .min_h(px(0.))
+                    // As in the task list: a long cookie value must not
+                    // widen the pane past the window.
+                    .min_w(px(0.))
                     .p(px(12.))
                     .id("jar-detail")
                     .track_scroll(&self.jar_scroll)
