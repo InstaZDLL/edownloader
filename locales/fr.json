@@ -236,7 +236,7 @@
   "notice.file_picker": "En attente du sélecteur de fichiers…",
   "notice.ytdlp_for_browser": "yt-dlp est nécessaire pour lire les cookies d’un navigateur.",
   "notice.reading_browser": "Lecture des cookies depuis {browser}…",
-  "notice.jar_active": "« {name} » est désormais prioritaire : utilisé pour ses sites, et pour tout site qu’aucun jeu ne couvre.",
+  "notice.jar_active": "« {name} » est désormais prioritaire pour ses sites, quand plusieurs jeux couvrent le même.",
   "notice.jar_removed": "Jeu de cookies supprimé.",
   "notice.folder_failed": "Impossible de créer le dossier de téléchargement.",
   "notice.exported": "Exporté vers {path}",

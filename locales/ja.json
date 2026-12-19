@@ -236,7 +236,7 @@
   "notice.file_picker": "ファイルの選択を待っています…",
   "notice.ytdlp_for_browser": "ブラウザーからCookieを読み取るにはyt-dlpが必要です。",
   "notice.reading_browser": "{browser}からCookieを読み取っています…",
-  "notice.jar_active": "「{name}」を優先します。対応するサイトと、どのセットにも該当しないサイトで使用されます。",
+  "notice.jar_active": "「{name}」を優先します。同じサイトに複数のセットがある場合に使用されます。",
   "notice.jar_removed": "Cookieセットを削除しました。",
   "notice.folder_failed": "ダウンロードフォルダーを作成できません。",
   "notice.exported": "{path}にエクスポートしました",

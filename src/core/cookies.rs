@@ -662,12 +662,12 @@ impl Store {
     /// The jar a download from one of `hosts` is given, with no one choosing
     /// it by hand.
     ///
-    /// A jar that holds cookies for the site comes before one that does not.
-    /// Among several for the same site (two accounts), the active jar is the
-    /// user's stated choice; without it, the one with the most cookies still
-    /// valid at `now`, then the most recent. When none knows the site, the
-    /// active jar is handed over as it always was: yt-dlp only sends the
-    /// cookies of the domains it visits.
+    /// Only a jar that holds cookies for the site is ever handed over: a
+    /// site no jar knows is downloaded without cookies, and no jar leaves
+    /// the store for a site it has nothing to say to. Among several for the
+    /// same site (two accounts), the active jar is the user's stated choice;
+    /// without it, the one with the most cookies still valid at `now`, then
+    /// the most recent.
     pub fn jar_for(&self, hosts: &[String], now: i64) -> Option<&CookieJar> {
         let active = self.active_jar();
         if let Some(jar) = active {
@@ -681,7 +681,6 @@ impl Store {
             .filter(|((_, all), _)| *all > 0)
             .max_by_key(|((valid, all), jar)| (*valid, *all, jar.updated))
             .map(|(_, jar)| jar)
-            .or(active)
     }
 
     /// Write every jar to its own file, the ones yt-dlp is pointed at, and
@@ -1052,13 +1051,17 @@ mod tests {
     }
 
     #[test]
-    fn a_site_no_jar_knows_gets_the_active_jar() {
+    fn a_site_no_jar_knows_gets_no_cookies() {
         let jars = vec![jar("yt", 1, &[(".youtube.com", 0)])];
+        // Not even the active jar: it has nothing to say to that site.
         assert_eq!(
-            picked(&store(Some("yt"), jars.clone()), &["vimeo.com"]).as_deref(),
-            Some("yt")
+            picked(&store(Some("yt"), jars.clone()), &["vimeo.com"]),
+            None
         );
         assert_eq!(picked(&store(None, jars), &["vimeo.com"]), None);
+        // A look-alike host is another site.
+        let jars = vec![jar("yt", 1, &[(".youtube.com", 0)])];
+        assert_eq!(picked(&store(Some("yt"), jars), &["notyoutube.com"]), None);
         // And a matching jar needs no one to have activated it.
         let jars = vec![jar("yt", 1, &[(".youtube.com", 0)])];
         assert_eq!(

@@ -4,8 +4,8 @@
 //! fails with "No video formats found", and so does a board as soon as it
 //! holds one. So Pinterest is listed here, through the JSON API the Pinterest
 //! website itself calls (`/resource/<Name>Resource/get/`), anonymously for
-//! public pins and boards, with the user's Pinterest cookies when the active
-//! cookie jar has some (secret boards). gallery.rs fetches the files.
+//! public pins and boards, with the user's Pinterest cookies when a cookie
+//! jar has some (secret boards). gallery.rs fetches the files.
 //!
 //! A board lands in a folder named after it; every file name ends with the
 //! start of the file's name on Pinterest's CDN, which the same picture keeps

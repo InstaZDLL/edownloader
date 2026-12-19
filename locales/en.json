@@ -236,7 +236,7 @@
   "notice.file_picker": "Waiting for the file picker…",
   "notice.ytdlp_for_browser": "yt-dlp is required to read cookies out of a browser.",
   "notice.reading_browser": "Reading cookies from {browser}…",
-  "notice.jar_active": "“{name}” is now preferred: used for its own sites, and for any site no jar matches.",
+  "notice.jar_active": "“{name}” is now preferred for its sites, when several jars cover the same one.",
   "notice.jar_removed": "Cookie jar removed.",
   "notice.folder_failed": "Cannot create the download folder.",
   "notice.exported": "Exported to {path}",

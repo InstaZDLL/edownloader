@@ -23,7 +23,7 @@ pub struct Settings {
     pub container: Container,
     pub playlist: bool,
     pub embed_metadata: bool,
-    /// Send the active jar to yt-dlp.
+    /// Start downloads with the cookie jar of their site, when there is one.
     pub use_cookies: bool,
     /// Browser used by "snapshot from browser".
     pub browser: String,

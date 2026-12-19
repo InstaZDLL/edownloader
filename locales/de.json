@@ -236,7 +236,7 @@
   "notice.file_picker": "Warte auf die Dateiauswahl…",
   "notice.ytdlp_for_browser": "yt-dlp wird benötigt, um Cookies aus einem Browser zu lesen.",
   "notice.reading_browser": "Lese Cookies aus {browser}…",
-  "notice.jar_active": "„{name}“ hat jetzt Vorrang: für seine eigenen Seiten und für jede Seite, die kein Set abdeckt.",
+  "notice.jar_active": "„{name}“ hat jetzt Vorrang für seine Seiten, wenn mehrere Sets dieselbe abdecken.",
   "notice.jar_removed": "Cookie-Set entfernt.",
   "notice.folder_failed": "Download-Ordner kann nicht angelegt werden.",
   "notice.exported": "Exportiert nach {path}",

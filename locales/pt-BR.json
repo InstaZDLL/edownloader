@@ -236,7 +236,7 @@
   "notice.file_picker": "Aguardando o seletor de arquivos…",
   "notice.ytdlp_for_browser": "O yt-dlp é necessário para ler cookies de um navegador.",
   "notice.reading_browser": "Lendo cookies do {browser}…",
-  "notice.jar_active": "“{name}” agora tem prioridade: usado nos seus sites e em qualquer site que nenhum conjunto cubra.",
+  "notice.jar_active": "“{name}” agora tem prioridade nos seus sites, quando vários conjuntos cobrem o mesmo.",
   "notice.jar_removed": "Conjunto de cookies removido.",
   "notice.folder_failed": "Não foi possível criar a pasta de download.",
   "notice.exported": "Exportado para {path}",

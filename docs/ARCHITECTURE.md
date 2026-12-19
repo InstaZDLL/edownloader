@@ -154,7 +154,7 @@ no label for, the job is handed to aria2 as a plain file. Known sites
   are recognised. The runner calls the JSON API the website uses
   (`/resource/<Name>Resource/get/`, with the `x-pinterest-pws-handler`
   header it requires), anonymously, or with the pinterest.com cookies of the
-  active jar for secret boards. A board is listed page by page through
+  jar picked for the link, for secret boards. A board is listed page by page through
   bookmarks, 25 pins a page, a short pause between pages; rate limits wait
   for `Retry-After`. Each pin gives its original picture, its MP4 (`V_720P`
   is the original upload) or its HLS stream through ffmpeg, every page of a
@@ -170,7 +170,11 @@ a jar per download: `Store::jar_for` takes the jar that holds cookies for
 the link's site (`urlx::cookie_hosts` adds the site's other addresses, so a
 `youtu.be` link finds `youtube.com`'s). Among several jars of one site the
 active jar wins, then the one with the most unexpired cookies; a site no jar
-knows gets the active jar. Import accepts Netscape
+knows is downloaded without cookies. yt-dlp sends each cookie of the file
+only to its own domain; the app's own engines build their `Cookie` header
+from the cookies of the site's fixed host, send it to that site's API alone
+(never with a file download), and ureq drops it on any redirect. Import
+accepts Netscape
 `cookies.txt`, cookie-editor JSON (array, single object or `{"cookies":[…]}`,
 BOM, string expiries and `null` tolerated) or a raw `Cookie:` header, and
 yt-dlp's `--cookies-from-browser`. Each jar gets a YouTube verdict from the

@@ -236,7 +236,7 @@
   "notice.file_picker": "In attesa della selezione del file…",
   "notice.ytdlp_for_browser": "Serve yt-dlp per leggere i cookie da un browser.",
   "notice.reading_browser": "Lettura dei cookie da {browser}…",
-  "notice.jar_active": "«{name}» ha ora la priorità: usata per i suoi siti e per ogni sito che nessuna raccolta copre.",
+  "notice.jar_active": "«{name}» ha ora la priorità per i suoi siti, quando più raccolte coprono lo stesso.",
   "notice.jar_removed": "Raccolta di cookie rimossa.",
   "notice.folder_failed": "Impossibile creare la cartella di download.",
   "notice.exported": "Esportato in {path}",

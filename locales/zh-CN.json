@@ -236,7 +236,7 @@
   "notice.file_picker": "正在等待文件选择器…",
   "notice.ytdlp_for_browser": "从浏览器读取 Cookie 需要 yt-dlp。",
   "notice.reading_browser": "正在从 {browser} 读取 Cookie…",
-  "notice.jar_active": "“{name}”现在优先使用：用于它对应的网站，以及没有任何 Cookie 集匹配的网站。",
+  "notice.jar_active": "“{name}”现在优先使用：当多个 Cookie 集对应同一网站时采用它。",
   "notice.jar_removed": "已移除 Cookie 集。",
   "notice.folder_failed": "无法创建下载文件夹。",
   "notice.exported": "已导出到 {path}",
