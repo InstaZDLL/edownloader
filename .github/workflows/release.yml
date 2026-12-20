@@ -188,8 +188,10 @@ jobs:
         include:
           - arch: x86_64
             runner: ubuntu-22.04
+            apprun_sha256: f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f
           - arch: aarch64
             runner: ubuntu-22.04-arm
+            apprun_sha256: 072f17c0895a85c490282fe5395c5007e5fc75da727e553b3b8fb680feb11578
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
@@ -216,6 +218,22 @@ jobs:
           cargo install cargo-packager --version "$CARGO_PACKAGER_VERSION" --locked
           cargo install cargo-generate-rpm --version "$CARGO_GENERATE_RPM_VERSION" --locked
       - run: cargo build --release --locked
+      # cargo-packager 0.11.8 saves the AppRun it downloads as 0764 and
+      # copies it into the AppDir; appimagetool now refuses an AppRun that
+      # other users cannot execute. A file already in the tool cache is
+      # used as it is, so the same file is put there first, checked against
+      # its SHA-256 and executable by everyone.
+      - name: AppRun, executable by everyone
+        env:
+          APPRUN_SHA256: ${{ matrix.apprun_sha256 }}
+        run: |
+          tools="$HOME/.cache/.cargo-packager/AppImage"
+          apprun="$tools/AppRun-${{ matrix.arch }}"
+          mkdir -p "$tools"
+          curl --fail --silent --show-error --location --output "$apprun" \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-${{ matrix.arch }}"
+          echo "$APPRUN_SHA256  $apprun" | sha256sum --check -
+          chmod 0755 "$apprun"
       # The AppImage carries its update information, and its .zsync is
       # published beside it: AppImageUpdate, Gear Lever and AppImageLauncher
       # then update it by itself, fetching only the blocks that changed.
